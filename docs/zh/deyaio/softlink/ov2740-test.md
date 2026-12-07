@@ -355,5 +355,88 @@ root@ccmp25-dvk:~#
 
 目前的问题在于:csi 和 dcmipp 各 pad 还是默认的 RGB565/640x480,要逐个改成传感器的格式;而且 dcmipp_input:1 → dcmipp_dump_postproc:0 这条链路现在是禁用([]),要手动启用。dump 通道(/dev/video2)是不经过 ISP 的原始通道,最适合先验证 test pattern。
 
-我写了两个文件:一个自动配管线并抓帧,一个把抓到的 raw 转成能看的 PNG 并做条带统计。
+写了两个文件:一个自动配管线并抓帧,一个把抓到的 raw 转成能看的 PNG 并做条带统计。
+存放在：1207固件目录中：
+执行结果：
 
+```
+root@ccmp25-dvk:~# ./ov2740_test.sh 1 5
+sensor subdev : /dev/v4l-subdev7
+dump capture  : /dev/video2
+== 1. 启用 dcmipp_input -> dump_postproc 链路
+== 2. 沿路设置格式 (SGRBG10_1X10/1932x1092)
+== 3. 拓扑确认(只看相关实体)
+- entity 1: dcmipp_input (4 pads, 5 links, 3 routes)
+                <- "48020000.csi":1 [ENABLED]
+                -> "dcmipp_dump_postproc":0 [ENABLED]
+- entity 6: dcmipp_dump_postproc (2 pads, 2 links, 0 routes)
+                <- "dcmipp_input":1 [ENABLED]
+                -> "dcmipp_dump_capture":0 [ENABLED,IMMUTABLE]
+- entity 9: dcmipp_dump_capture (1 pad, 1 link)
+                <- "dcmipp_dump_postproc":1 [ENABLED,IMMUTABLE]
+                <- "dcmipp_input":2 []
+                <- "dcmipp_input":3 []
+                -> "dcmipp_input":0 []
+- entity 64: 48020000.csi (2 pads, 2 links, 1 route)
+                <- "ov2740 0-0036":0 [ENABLED,IMMUTABLE]
+                -> "dcmipp_input":0 [ENABLED]
+- entity 69: ov2740 0-0036 (1 pad, 1 link, 0 routes)
+                -> "48020000.csi":0 [ENABLED,IMMUTABLE]
+== 4. 设置 test_pattern=1
+== 5. 设置并读回 capture 格式
+ioctl: VIDIOC_ENUM_FMT
+        Type: Video Capture
+
+        [0]: 'RGBP' (16-bit RGB 5-6-5)
+        [1]: 'RGB3' (24-bit RGB 8-8-8)
+        [2]: 'YUYV' (YUYV 4:2:2)
+        [3]: 'YVYU' (YVYU 4:2:2)
+        [4]: 'UYVY' (UYVY 4:2:2)
+        [5]: 'VYUY' (VYUY 4:2:2)
+        [6]: 'GREY' (8-bit Greyscale)
+        [7]: 'Y10 ' (10-bit Greyscale)
+        [8]: 'Y12 ' (12-bit Greyscale)
+        [9]: 'Y14 ' (14-bit Greyscale)
+        [10]: 'BA81' (8-bit Bayer BGBG/GRGR)
+        [11]: 'GBRG' (8-bit Bayer GBGB/RGRG)
+        [12]: 'GRBG' (8-bit Bayer GRGR/BGBG)
+        [13]: 'RGGB' (8-bit Bayer RGRG/GBGB)
+        [14]: 'BG10' (10-bit Bayer BGBG/GRGR)
+        [15]: 'GB10' (10-bit Bayer GBGB/RGRG)
+        [16]: 'BA10' (10-bit Bayer GRGR/BGBG)
+        [17]: 'RG10' (10-bit Bayer RGRG/GBGB)
+        [18]: 'BG12' (12-bit Bayer BGBG/GRGR)
+        [19]: 'GB12' (12-bit Bayer GBGB/RGRG)
+        [20]: 'BA12' (12-bit Bayer GRGR/BGBG)
+        [21]: 'RG12' (12-bit Bayer RGRG/GBGB)
+        [22]: 'BG14' (14-bit Bayer BGBG/GRGR)
+        [23]: 'GB14' (14-bit Bayer GBGB/RGRG)
+        [24]: 'GR14' (14-bit Bayer GRGR/BGBG)
+        [25]: 'RG14' (14-bit Bayer RGRG/GBGB)
+        [26]: 'JPEG' (JFIF JPEG, compressed)
+Format Video Capture:
+        Width/Height      : 1932/1092
+        Pixel Format      : 'BA10' (10-bit Bayer GRGR/BGBG)
+        Field             : None
+        Bytes per Line    : 3864
+        Size Image        : 4219488
+        Colorspace        : Rec. 709
+        Transfer Function : Default (maps to Rec. 709)
+        YCbCr/HSV Encoding: Default (maps to Rec. 709)
+        Quantization      : Default (maps to Full Range)
+        Flags             :
+== 6. 抓 5 帧 -> /tmp/raw.bin
+<<<<<
+v4l2-ctl 返回码: 0
+-rw-r--r--    1 root     root      21097440 Jun 26 12:03 /tmp/raw.bin
+== 7. 抓帧期间的内核日志
+[  183.069795] ov2740 0-0036: OV2740 detected, chip id = 0x002740
+root@ccmp25-dvk:~#
+
+```
+得到raw.bin， 上传到249服务器用另一脚本分析,/tmp/raw.bin 拷到 PC,用之前的 raw10_view.py(板子上读回的格式 bytesperline=3864 / sizeimage=4219488,和默认值一致,不用额外传参):
+
+```
+python3 raw10_view.py raw.bin 1932 1092
+```
+会得到png
