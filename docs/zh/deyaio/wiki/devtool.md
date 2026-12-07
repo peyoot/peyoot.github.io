@@ -41,8 +41,27 @@ bitbake -c menuconfig linux-dey
 添加修改内核选项
 bitbake -c savedefconfig linux-dey
 
+想改内核选项，用 devtool menuconfig linux-dey，它会把改动整理成 fragment，devtool finish 时也能带走。
+
 # 5. 编译测试
 devtool build linux-dey 或直接 bitbake linux-dey
+
+如果之前没有编译过镜像，也可继续用bitbake dey-image-lvgl来完整编译镜像，这时出来的就带有改动过的驱动了。
+
+如果同步要调试设备树，在devtool下，只能在workspace/sources/linux-dey修改，因为复制的这份外部源码是真正起作用的，所以：
+```
+bitbake linux-dey -c configure -f
+bitbake -c devshell linux-dey
+手动改
+make dtbs
+```
+
+或
+```
+bitbake linux-dey -c compile -f      # 强制重跑 compile，仍是增量
+bitbake linux-dey -c deploy
+```
+这样 dtb 会被复制到 tmp/deploy/images/<machine>/。比 devshell 多一点开销，但不用手动处理环境。
 
 # 6. 内核和设备树验证
 对于内置驱动的变更，直接推 Image + dtb 到开发板就可以。如果是外挂的.ko模块，则还要把对应的.ko拷到/lib/modules/6.6*/下，也可以用rsync -avz --delete \
