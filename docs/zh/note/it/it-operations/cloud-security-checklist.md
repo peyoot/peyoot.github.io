@@ -44,10 +44,6 @@ sudo nano /etc/fail2ban/jail.local
 # 白名单：本地回环 + 你的出口网段
 ignoreip = 127.0.0.1/8 ::1 101.231.59.0/24
 
-# 启用递增封禁
-bantime.increment = true
-bantime.factor = 2
-bantime.maxtime = 1d
 
 [sshd]
 mode = aggressive
@@ -55,13 +51,18 @@ backend = systemd
 maxretry = 4
 findtime = 30m
 bantime = 1h
+# 启用递增封禁
+bantime.increment = true
+bantime.factor = 2
+bantime.maxtime = 1d
+
 ```
 启动并验证
 ```
-sudo systemctl enable --now fail2ban
+sudo systemctl enable --now fail2ban (这个可以不要，因为默认安装好后已经开启了)
+sudo fail2ban-client reload
 sudo fail2ban-client status sshd
 或是更完整检查
-sudo fail2ban-client reload
 sudo fail2ban-client status sshd
 sudo fail2ban-client get sshd ignoreip
 sudo fail2ban-client get sshd maxretry
