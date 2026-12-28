@@ -41,7 +41,7 @@ Ubuntu 26.04需要安装的包：
 sudo apt install openvpn openvpn-systemd-resolved
 sudo apt install inetutils-traceroute
 ```
-然后上传从DAL下载的对应VPN服务器的VPN客户端配置文件，上传到目标机器的用户目录，把server IP改为对应VPN服务器的公网IP，
+从DAL下载的对应VPN服务器的VPN客户端配置文件，然后上传到目标ubuntu机器的用户目录，把server IP改为对应VPN服务器的公网IP，
 data-ciphers更改轻量的：AES-128-GCM
 ```
 data-ciphers AES-128-GCM
@@ -63,9 +63,11 @@ down /etc/openvpn/update-systemd-resolved
 ```
 sudo systemctl enable --now openvpn-client@<用户名>
 ```
-上面是总的说明，下面展开说
-1、shodigi
-这主要用途是给webportal的客户端作为反代使用。客户端从DAL路由器上的openvpn server中下载模板，然后重命名为<用户名>.conf。需要添加下面这些内容：
+<details>   
+<summary><font size="4"><b>🖧路由也可在客户端配置</b></font></summary>
+上面通过服务器push来推送走VPN的子网路由，如果VPN服务器没推送时，也可单独在客户端配置，参考如下
+
+同样是添加下面这些内容，去除route前的注释即可：
 ```
 auth-user-pass passfile
 #由于服务器有推送时，下面这三条就不用重复设置了
@@ -78,3 +80,33 @@ script-security 2
 up /etc/openvpn/update-systemd-resolved
 down /etc/openvpn/update-systemd-resolved
 ```
+</details>
+
+#### windows客户端配置
+参考如下:
+```
+#general
+client
+topology subnet
+resolv-retry infinite
+nobind
+persist-key
+persist-tun
+remote-cert-tls server
+data-ciphers AES-128-GCM
+mssfix 1400
+# connection settings
+dev tun
+proto udp
+remote 公网IP 11194
+<ca>
+-----BEGIN CERTIFICATE-----
+...
+Cth6KBw=
+-----END CERTIFICATE-----
+</ca>
+
+#authentication
+auth-user-pass
+```
+连接时输入正确的密码即可
